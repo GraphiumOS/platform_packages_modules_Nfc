@@ -58,6 +58,15 @@ public final class NfcManager {
         } catch (UnsupportedOperationException e) {
             adapter = null;
         }
+        // GraphiumOS: the NFC permission can be revoked by the user. Apps without it see no NFC
+        // adapter, as on a device without NFC, instead of failing on each NFC call. The app is
+        // restarted when the permission is granted or revoked.
+        if (adapter != null && (context.getApplicationInfo().flags
+                        & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0
+                && context.checkSelfPermission(android.Manifest.permission.NFC)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            adapter = null;
+        }
         mAdapter = adapter;
     }
 

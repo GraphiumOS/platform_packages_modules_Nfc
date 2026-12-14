@@ -250,8 +250,23 @@ class NfcDispatcher {
 
     private static List<ResolveInfo> queryNfcIntentActivitiesAsUser(
             PackageManager packageManager, Intent intent, UserHandle uh) {
-        return packageManager.queryIntentActivitiesAsUser(
+        List<ResolveInfo> res = packageManager.queryIntentActivitiesAsUser(
                 intent, ResolveInfoFlags.of(MATCH_DEFAULT_ONLY | MATCH_CLONE_PROFILE), uh);
+        // GraphiumOS: the NFC permission can be revoked by the user. Don't dispatch tags to apps
+        // that don't have it.
+        res.removeIf(ri -> {
+            ApplicationInfo ai = ri.activityInfo.applicationInfo;
+            if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
+                return false;
+            }
+            boolean denied = packageManager.checkPermission(android.Manifest.permission.NFC,
+                    ai.packageName) != PackageManager.PERMISSION_GRANTED;
+            if (denied) {
+                Log.d(TAG, "not dispatching to " + ai.packageName + ": NFC permission denied");
+            }
+            return denied;
+        });
+        return res;
     }
 
     private static boolean isMatchAdditionalActivityFilters(ResolveInfo info) {
